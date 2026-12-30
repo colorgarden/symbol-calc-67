@@ -675,10 +675,15 @@
 
       function expandUnary(map, node, isFullSpan, maxDepth = 1) {
         if (node.d !== 1) return;
-        // Unary negation
-        if (node.n > 0 && node.op !== 'neg') {
-          const negExpr = node.prec < 4 ? `-(${node.expr})` : `-${node.expr}`;
-          tryAdd(map, { n: -node.n, d: 1, expr: negExpr, prec: 3, op: 'neg', child: node }, isFullSpan);
+        // Unary negation (also allows -(-x) on negative leaves while keeping original sign)
+        if (node.n !== 0 && node.op !== 'neg' && (node.n > 0 || node.isLeaf)) {
+          const negExpr = (node.prec < 4 || node.n < 0) ? `-(${node.expr})` : `-${node.expr}`;
+          const negNode = { n: -node.n, d: 1, expr: negExpr, prec: 3, op: 'neg', child: node };
+          if (tryAdd(map, negNode, isFullSpan) && node.n < 0 && mode !== 'basic') {
+            for (const u of getUnaryNeighbors(negNode, mode)) {
+              tryAdd(map, u, isFullSpan);
+            }
+          }
         }
         if (mode === 'basic') return;
 
@@ -701,7 +706,7 @@
           if (i === j) {
             const t = tokens[i];
             const baseNode = {
-              n: t.val, d: 1, expr: t.expr, prec: 4, op: 'leaf',
+              n: t.val, d: 1, expr: t.expr, prec: t.val < 0 ? 3 : 4, op: 'leaf',
               isLeaf: true, compoundSteps: t.steps || null
             };
             tryAdd(dp[i][j], baseNode, isFull);
@@ -715,9 +720,12 @@
             }
             if (!allRawDigits || combined.length > 7) continue;
             if (combined.length > 1 && combined.startsWith('0')) continue;
-            const numVal = Number(combined);
-            if (numVal > 2000000) continue;
-            const sliceNode = { n: numVal, d: 1, expr: combined, prec: 4, op: 'leaf', isLeaf: true };
+            const sliceNeg = Boolean(tokens[i].isNegative);
+            const absVal = Number(combined);
+            if (absVal > 2000000) continue;
+            const numVal = sliceNeg ? -absVal : absVal;
+            const sliceExpr = sliceNeg ? `-${combined}` : combined;
+            const sliceNode = { n: numVal, d: 1, expr: sliceExpr, prec: sliceNeg ? 3 : 4, op: 'leaf', isLeaf: true };
             tryAdd(dp[i][j], sliceNode, isFull);
             expandUnary(dp[i][j], sliceNode, isFull, 1);
           }
@@ -1013,6 +1021,7 @@
 
     function solveArbitraryDigits(parsed, mode) {
       const digits = parsed.digitsOnly;
+      const displayNum = (parsed.isNegative ? '-' : '') + digits;
       const len = digits.length;
       const maxTierIdx = TIER_ORDER.indexOf(mode);
       const allowedTiers = TIER_ORDER.slice(0, maxTierIdx + 1);
@@ -1025,9 +1034,15 @@
       // Waterfall priority: strictly try simplest symbol tiers first!
       for (const tier of allowedTiers) {
         if (len <= 8) {
-          const tokens = digits.split('').map((d) => ({
-            digits: d, val: Number(d), expr: d, isCompound: false
-          }));
+          const tokens = digits.split('').map((d, idx) => {
+            const neg = parsed.isNegative && idx === 0;
+            return {
+              digits: d, isNegative: neg,
+              val: neg ? -Number(d) : Number(d),
+              expr: neg ? `-${d}` : d,
+              isCompound: false
+            };
+          });
           const res = solveTokens(tokens, tier, 6);
           if (res.closest && res.closest.d === 1) {
             const dist = Math.abs(res.closest.n - 67);
@@ -1048,7 +1063,7 @@
                 badge: len === 2 && digits === '67' && node.isLeaf
                   ? '原数即为 67'
                   : TIER_BADGE[actualTierName],
-                desc: `已按「最简符号优先」原则搜索，严格保留原数字「${digits}」的每一位与先后顺序（零额外数字），使用最低阶可用的数学符号精确算出 67。`
+                desc: `已按「最简符号优先」原则搜索，严格保留原数字「${displayNum}」的符号、每一位与先后顺序（零额外数字），使用最低阶可用的数学符号精确算出 67。`
               });
             }
           }
@@ -1067,10 +1082,10 @@
             if (cfg.side === 'prefix') {
               const pref = digits.slice(0, len - cfg.window);
               const tail = digits.slice(len - cfg.window);
-              const folded = foldSegmentGreedily(pref, cfg.pos);
+              const folded = foldSegmentGreedily(pref, parsed.isNegative ? false : cfg.pos);
               tokens = [
                 folded,
-                ...tail.split('').map((d) => ({ digits: d, val: Number(d), expr: d, isCompound: false }))
+                ...tail.split('').map((d) => ({ digits: d, isNegative: false, val: Number(d), expr: d, isCompound: false }))
               ];
             } else {
               const head = digits.slice(0, cfg.window);
@@ -1078,7 +1093,15 @@
               const folded = foldSegmentGreedily(suff, cfg.pos);
               folded.steps[0].title = `后段 ${suff.length} 位交替加减折叠`;
               tokens = [
-                ...head.split('').map((d) => ({ digits: d, val: Number(d), expr: d, isCompound: false })),
+                ...head.split('').map((d, idx) => {
+                  const neg = parsed.isNegative && idx === 0;
+                  return {
+                    digits: d, isNegative: neg,
+                    val: neg ? -Number(d) : Number(d),
+                    expr: neg ? `-${d}` : d,
+                    isCompound: false
+                  };
+                }),
                 folded
               ];
             }
@@ -1268,7 +1291,8 @@
         higher: '高阶数论/分析 (p φ π Σ !n # F eˣ ln)'
       };
 
-      el.unsolvableReason.textContent = `在不添加任何额外数字、严格保留原数位「${shortNum(parsed.digitsOnly, 20)}」顺序的前提下，使用【${modeNames[state.mode]}】在搜索深度内未找到能等于 67 的算式。`;
+      const displayNumUnsolv = (parsed.isNegative ? '-' : '') + parsed.digitsOnly;
+      el.unsolvableReason.textContent = `在不添加任何额外数字、严格保留原数「${shortNum(displayNumUnsolv, 20)}」符号与数位顺序的前提下，使用【${modeNames[state.mode]}】在搜索深度内未找到能等于 67 的算式。`;
 
       if (closest) {
         const diff = Math.abs(closest.n - 67);
