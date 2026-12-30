@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高阶纯符号数位变 67 计算器 — 零额外数字</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .font-mono-math {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .formula-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .formula-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 9999px;
+    }
+    .formula-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .badge-pulse {
+      animation: badgePulse 0.45s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastText">已复制到剪贴板</span>
+  </div>
+
+  <div class="max-w-4xl mx-auto px-4 py-6 sm:py-10 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold mb-2.5">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span>严格零额外数字 · 数论/组合/分析高阶符号求解</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5 flex-wrap">
+          <span>数位变</span>
+          <span class="inline-flex items-center justify-center px-3 py-0.5 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-mono-math shadow-sm">67</span>
+          <span class="text-slate-400 font-normal text-lg sm:text-xl">高阶符号版</span>
+        </h1>
+        <p class="text-sm text-slate-600 mt-1.5">
+          输入任意位数的整数，严禁添加任何额外数字，仅通过拆解数位与四则、阶乘、素数函数 <code class="font-mono-math text-indigo-700">p(n)</code>、欧拉函数 <code class="font-mono-math text-indigo-700">φ(n)</code>、组合数、指数/对数取整等高阶符号精确算出 <strong class="font-mono-math text-indigo-700">67</strong>；无解时明确提示。
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-end shrink-0">
+        <button id="legendToggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+          <span>符号表</span>
+        </button>
+        <button id="confettiToggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0" title="开关庆祝彩带">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
+          <span id="confettiLabel">特效：开</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible High-Order Symbol Legend -->
+    <section id="legendPanel" class="hidden bg-white rounded-2xl border border-indigo-100 shadow-sm p-4 sm:p-5 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+          <i data-lucide="sigma" class="w-4 h-4"></i>
+          高阶数学符号说明（全部零额外数字）
+        </h2>
+        <button id="closeLegendBtn" type="button" class="text-xs text-slate-400 hover:text-slate-700 cursor-pointer">收起</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">p(n)</span> — 第 n 个素数，如 p(1)=2, p(8)=19, p(19)=67</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">π(n)</span> — 素数计数函数（≤n 的素数个数）</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">φ(n)</span> — 欧拉函数（≤n 且与 n 互质的整数个数）</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">F(n)</span> — 斐波那契数列，如 F(6)=8, F(10)=55</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">Σ(n)</span> — 三角数累加 1+2+…+n = n(n+1)/2</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">!n</span> — 错排/子阶乘，如 !4=9, !5=44, !6=265</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">n#</span> — 素数阶乘（≤n 的素数连乘），如 5#=30</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">C(a,b) / P(a,b)</span> — 组合数与排列数</div>
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="font-mono-math font-bold text-indigo-700">⌊eˣ⌋ ⌈eˣ⌉ ⌊ln⌋ ⌈ln⌉</span> — 自然指数与自然对数取整</div>
+      </div>
+    </section>
+
+    <!-- Input Card -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <label for="numberInput" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="hash" class="w-4 h-4 text-indigo-500"></i>
+          输入任意位数整数
+        </label>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span id="digitMeta" class="font-mono-math bg-slate-100 px-2 py-0.5 rounded-md">1 位整数</span>
+          <button id="clearBtn" type="button" class="text-slate-400 hover:text-slate-700 transition-colors cursor-pointer">清空</button>
+        </div>
+      </div>
+
+      <div class="relative">
+        <textarea
+          id="numberInput"
+          rows="2"
+          spellcheck="false"
+          placeholder="例如：1、0、12、114514、20261230 或 60 位超大整数..."
+          class="w-full font-mono-math text-lg sm:text-xl font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 focus:bg-white transition-all resize-y"
+        >1</textarea>
+      </div>
+
+      <div id="inputError" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+        <span id="inputErrorText">请输入合法的整数。</span>
+      </div>
+
+      <!-- Quick Presets & Random Generators -->
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <span class="text-xs font-medium text-slate-400 mr-1">试试看：</span>
+        <button type="button" data-preset="1" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors cursor-pointer">1</button>
+        <button type="button" data-preset="0" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors cursor-pointer">0</button>
+        <button type="button" data-preset="12" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition-colors cursor-pointer">12</button>
+        <button type="button" data-preset="67" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition-colors cursor-pointer">67</button>
+        <button type="button" data-preset="114514" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition-colors cursor-pointer">114514</button>
+        <button type="button" data-preset="20261230" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-mono-math font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition-colors cursor-pointer">20261230</button>
+        <button type="button" id="rand6Btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors inline-flex items-center gap-1 cursor-pointer">
+          <i data-lucide="dices" class="w-3.5 h-3.5"></i>随机 6 位
+        </button>
+        <button type="button" id="rand20Btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-violet-50 hover:bg-violet-100 text-violet-700 transition-colors inline-flex items-center gap-1 cursor-pointer">
+          <i data-lucide="dices" class="w-3.5 h-3.5"></i>随机 20 位
+        </button>
+        <button type="button" id="rand60Btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 transition-colors inline-flex items-center gap-1 cursor-pointer">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>随机 60 位
+        </button>
+      </div>
+
+      <!-- Symbol Rule Selector + Action -->
+      <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="modeTabs" class="flex flex-wrap gap-1.5" role="tablist" aria-label="允许的运算符号范围">
+          <button type="button" role="tab" data-mode="basic" class="mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+            仅四则 (+ − × ÷)
+          </button>
+          <button type="button" role="tab" data-mode="standard" class="mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+            标准符号 (^ ! √)
+          </button>
+          <button type="button" role="tab" data-mode="advanced" class="mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+            进阶组合 (!! ⌊√⌋ C P)
+          </button>
+          <button type="button" role="tab" data-mode="higher" class="mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+            高阶数论/分析 (p φ π Σ !n # F eˣ ln)
+          </button>
+        </div>
+
+        <button id="calcBtn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition-all cursor-pointer shrink-0">
+          <i data-lucide="wand-2" class="w-4 h-4"></i>
+          <span>拆解变 67</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Success Result Card -->
+    <section id="resultSection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden animate-pop">
+      <!-- Top Bar -->
+      <div class="px-4 sm:px-6 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="methodBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-semibold">
+            高阶符号精确命中
+          </span>
+          <span id="verifiedBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-semibold">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            零额外数字 · 验算 = 67
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="variantBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span id="variantBtnText">换一种解法</span>
+          </button>
+          <button id="copyBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white transition-colors cursor-pointer">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>复制算式</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hero Formula Display -->
+      <div class="p-4 sm:p-6 space-y-5">
+        <div class="bg-slate-950 text-slate-100 rounded-xl p-4 sm:p-5 border border-slate-800 shadow-inner">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span id="formulaSubtitle">原数位严格保序 · 零额外数字</span>
+            <span class="font-mono-math text-emerald-400 font-semibold">RESULT = 67</span>
+          </div>
+          <div id="formulaDisplay" class="formula-scroll overflow-x-auto pb-1 font-mono-math text-base sm:text-xl leading-relaxed text-indigo-200 break-all">
+          </div>
+        </div>
+
+        <p id="methodDesc" class="text-sm text-slate-600 leading-relaxed"></p>
+
+        <!-- Step-by-Step Breakdown -->
+        <div class="space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i>
+            分步运算验算过程
+          </h2>
+          <ol id="stepsList" class="space-y-2"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Unsolvable Prompt Card -->
+    <section id="unsolvableSection" class="hidden bg-white rounded-2xl border-2 border-amber-300/90 shadow-sm overflow-hidden animate-pop">
+      <div class="px-4 sm:px-6 py-4 bg-amber-50/90 border-b border-amber-200/80 flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="space-y-1">
+          <h2 class="text-base font-bold text-amber-950">当前规则下无法将该数字运算成 67</h2>
+          <p id="unsolvableReason" class="text-sm text-amber-800/90 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-4">
+        <div id="closestBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+          <div class="text-xs font-semibold text-slate-500 flex items-center justify-between">
+            <span>搜索到的最接近算式</span>
+            <span id="closestDiff" class="font-mono-math text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md"></span>
+          </div>
+          <div id="closestFormula" class="font-mono-math text-sm sm:text-base font-semibold text-slate-800 break-all"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="upgradeModeBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+            <i data-lucide="unlock" class="w-4 h-4"></i>
+            <span id="upgradeModeBtnText">升级更高阶符号重试</span>
+          </button>
+          <button id="tryRandomFromUnsolvable" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+            <i data-lucide="dices" class="w-4 h-4"></i>
+            <span>换一个随机数字试试</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- History Card -->
+    <section id="historySection" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="history" class="w-4 h-4 text-slate-400"></i>
+          最近测试记录
+        </h2>
+        <button id="clearHistoryBtn" type="button" class="text-xs text-slate-400 hover:text-rose-600 transition-colors cursor-pointer">清除记录</button>
+      </div>
+      <div id="historyList" class="flex flex-wrap gap-2"></div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Precomputed Exact Number-Theory & Combinatorics Tables
+    // =========================================================================
+    const MAX_SIEVE = 30000;
+    const isPrimeArr = new Uint8Array(MAX_SIEVE + 1);
+    const PRIMES = [];
+    const PRIME_PI = new Int32Array(MAX_SIEVE + 1);
+    (function buildPrimeTables() {
+      isPrimeArr.fill(1);
+      isPrimeArr[0] = 0;
+      isPrimeArr[1] = 0;
+      for (let i = 2; i * i <= MAX_SIEVE; i++) {
+        if (isPrimeArr[i]) {
+          for (let j = i * i; j <= MAX_SIEVE; j += i) isPrimeArr[j] = 0;
+        }
+      }
+      let cnt = 0;
+      for (let i = 0; i <= MAX_SIEVE; i++) {
+        if (isPrimeArr[i]) {
+          PRIMES.push(i);
+          cnt++;
+        }
+        PRIME_PI[i] = cnt;
+      }
+    })();
+
+    function nthPrime(n) {
+      if (n < 1 || n > PRIMES.length) return null;
+      return PRIMES[n - 1];
+    }
+
+    function primePi(n) {
+      if (n < 2 || n > MAX_SIEVE) return null;
+      return PRIME_PI[n];
+    }
+
+    function eulerPhi(n) {
+      if (n < 1 || n > 50000) return null;
+      let res = n;
+      let temp = n;
+      for (let p = 2; p * p <= temp; p++) {
+        if (temp % p === 0) {
+          while (temp % p === 0) temp /= p;
+          res -= Math.floor(res / p);
+        }
+      }
+      if (temp > 1) res -= Math.floor(res / temp);
+      return res;
+    }
+
+    const FACT = [1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880];
+    const DOUBLE_FACT = [1, 1, 2, 3, 8, 15, 48, 105, 384, 945, 3840];
+    const SUBFACT = [1, 0, 1, 2, 9, 44, 265, 1854, 14833, 133496];
+    const PRIMORIAL_MAP = { 3: 6, 5: 30, 7: 210, 11: 2310, 13: 30030 };
+    const FIB = [0, 1];
+    for (let i = 2; i <= 26; i++) FIB.push(FIB[i - 1] + FIB[i - 2]);
+
+    function nCr(n, r) {
+      if (n < 2 || n > 20 || r < 1 || r >= n) return null;
+      if (r > n - r) r = n - r;
+      let res = 1;
+      for (let i = 1; i <= r; i++) {
+        res = (res * (n - r + i)) / i;
+      }
+      return Number.isSafeInteger(res) && res <= 2000000 ? res : null;
+    }
+
+    function nPr(n, r) {
+      if (n < 2 || n > 14 || r < 2 || r > n) return null;
+      let res = 1;
+      for (let i = 0; i < r; i++) {
+        res *= (n - i);
+        if (res > 2000000) return null;
+      }
+      return res;
+    }
+
+    // =========================================================================
+    // 2. State & DOM References
+    // =========================================================================
+    const state = {
+      mode: 'higher', // 'basic' | 'standard' | 'advanced' | 'higher'
+      solutions: [],
+      variantIndex: 0,
+      confettiEnabled: true,
+      lastFormulaPlain: '',
+      history: []
+    };
+
+    const el = {
+      input: document.getElementById('numberInput'),
+      digitMeta: document.getElementById('digitMeta'),
+      inputError: document.getElementById('inputError'),
+      inputErrorText: document.getElementById('inputErrorText'),
+      clearBtn: document.getElementById('clearBtn'),
+      calcBtn: document.getElementById('calcBtn'),
+      modeTabs: document.querySelectorAll('.mode-tab'),
+      presetBtns: document.querySelectorAll('.preset-btn'),
+      rand6Btn: document.getElementById('rand6Btn'),
+      rand20Btn: document.getElementById('rand20Btn'),
+      rand60Btn: document.getElementById('rand60Btn'),
+      resultSection: document.getElementById('resultSection'),
+      unsolvableSection: document.getElementById('unsolvableSection'),
+      unsolvableReason: document.getElementById('unsolvableReason'),
+      closestBox: document.getElementById('closestBox'),
+      closestDiff: document.getElementById('closestDiff'),
+      closestFormula: document.getElementById('closestFormula'),
+      upgradeModeBtn: document.getElementById('upgradeModeBtn'),
+      upgradeModeBtnText: document.getElementById('upgradeModeBtnText'),
+      tryRandomFromUnsolvable: document.getElementById('tryRandomFromUnsolvable'),
+      methodBadge: document.getElementById('methodBadge'),
+      verifiedBadge: document.getElementById('verifiedBadge'),
+      formulaSubtitle: document.getElementById('formulaSubtitle'),
+      formulaDisplay: document.getElementById('formulaDisplay'),
+      methodDesc: document.getElementById('methodDesc'),
+      stepsList: document.getElementById('stepsList'),
+      variantBtn: document.getElementById('variantBtn'),
+      variantBtnText: document.getElementById('variantBtnText'),
+      copyBtn: document.getElementById('copyBtn'),
+      confettiToggle: document.getElementById('confettiToggle'),
+      confettiLabel: document.getElementById('confettiLabel'),
+      legendToggle: document.getElementById('legendToggle'),
+      legendPanel: document.getElementById('legendPanel'),
+      closeLegendBtn: document.getElementById('closeLegendBtn'),
+      historySection: document.getElementById('historySection'),
+      historyList: document.getElementById('historyList'),
+      clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+      toast: document.getElementById('toast'),
+      toastText: document.getElementById('toastText')
+    };
+
+    // =========================================================================
+    // 3. Parsing & Rational Arithmetic Helpers
+    // =========================================================================
+    function parseNumberInput(raw) {
+      const cleaned = raw.replace(/[\s,_]/g, '');
+      if (!cleaned) {
+        return { valid: false, error: '请输入一个整数。' };
+      }
+      if (cleaned.includes('.')) {
+        return { valid: false, error: '当前为严格数位拆解模式，请输入整数（不支持小数点）。' };
+      }
+      if (!/^[+-]?\d+$/.test(cleaned)) {
+        return { valid: false, error: '包含非法字符，请仅输入数字（可带正负号）。' };
+      }
+
+      let isNegative = false;
+      let digitsOnly = cleaned;
+      if (digitsOnly.startsWith('-')) {
+        isNegative = true;
+        digitsOnly = digitsOnly.slice(1);
+      } else if (digitsOnly.startsWith('+')) {
+        digitsOnly = digitsOnly.slice(1);
+      }
+
+      return {
+        valid: true,
+        raw: cleaned,
+        isNegative,
+        digitsOnly,
+        digitCount: digitsOnly.length
+      };
+    }
+
+    function shortNum(str, maxLen = 22) {
+      if (str.length <= maxLen) return str;
+      return `${str.slice(0, 10)}…${str.slice(-8)}`;
+    }
+
+    function randomBigDigits(len) {
+      let s = String(Math.floor(Math.random() * 9) + 1);
+      for (let i = 1; i < len; i++) {
+        s += String(Math.floor(Math.random() * 10));
+      }
+      return s;
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(a);
+      b = Math.abs(b);
+      while (b !== 0) {
+        const t = a % b;
+        a = b;
+        b = t;
+      }
+      return a || 1;
+    }
+
+    function makeRat(n, d = 1) {
+      if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
+      if (d < 0) { n = -n; d = -d; }
+      const g = gcd(n, d);
+      n /= g;
+      d /= g;
+      if (Math.abs(n) > 2000000 || d > 200) return null;
+      return { n, d, key: d === 1 ? `${n}` : `${n}/${d}` };
+    }
+
+    function ratToStr(n, d) {
+      return d === 1 ? String(n) : `${n}/${d}`;
+    }
+
+    // =========================================================================
+    // 4. High-Order Unary Neighbor Generator (Zero Extra Digits!)
+    // =========================================================================
+    function getUnaryNeighbors(node, mode) {
+      const out = [];
+      const { n, d } = node;
+      if (d !== 1) return out;
+
+      const allowStandard = mode === 'standard' || mode === 'advanced' || mode === 'higher';
+      const allowAdvanced = mode === 'advanced' || mode === 'higher';
+      const allowHigher = mode === 'higher';
+
+      const wrap = (expr) => (node.prec < 4 ? `(${expr})` : expr);
+
+      if (allowStandard) {
+        // Factorial !
+        if ((n === 0 || (n >= 3 && n <= 9)) && node.op !== 'fact' && node.op !== 'dfact') {
+          out.push({ n: FACT[n], d: 1, expr: `${wrap(node.expr)}!`, prec: 4, op: 'fact', child: node });
+        }
+        // Exact square root √
+        if (n >= 4 && n <= 2000000) {
+          const r = Math.round(Math.sqrt(n));
+          if (r * r === n) {
+            out.push({ n: r, d: 1, expr: `√${wrap(node.expr)}`, prec: 4, op: 'sqrt', child: node });
+          }
+        }
+      }
+
+      if (allowAdvanced) {
+        // Double factorial !!
+        if (n >= 4 && n <= 10 && node.op !== 'fact' && node.op !== 'dfact') {
+          out.push({ n: DOUBLE_FACT[n], d: 1, expr: `${wrap(node.expr)}!!`, prec: 4, op: 'dfact', child: node });
+        }
+        // Floor & Ceil sqrt
+        if (n >= 2 && n <= 2000000) {
+          const sq = Math.sqrt(n);
+          const fl = Math.floor(sq);
+          const cl = Math.ceil(sq);
+          if (fl !== cl) {
+            if (fl >= 1 && node.op !== 'flsqrt' && node.op !== 'clsqrt') {
+              out.push({ n: fl, d: 1, expr: `⌊√${wrap(node.expr)}⌋`, prec: 4, op: 'flsqrt', child: node });
+            }
+            if (cl >= 2 && node.op !== 'flsqrt' && node.op !== 'clsqrt') {
+              out.push({ n: cl, d: 1, expr: `⌈√${wrap(node.expr)}⌉`, prec: 4, op: 'clsqrt', child: node });
+            }
+          }
+        }
+      }
+
+      if (allowHigher) {
+        // nth prime p(n): p(1)=2, p(8)=19, p(19)=67
+        if (n >= 1 && n <= 1500) {
+          const p = nthPrime(n);
+          if (p !== null && p !== n) {
+            out.push({ n: p, d: 1, expr: `p(${node.expr})`, prec: 4, op: 'nthprime', child: node });
+          }
+        }
+        // Prime counting π(n)
+        if (n >= 2 && n <= MAX_SIEVE) {
+          const pi = primePi(n);
+          if (pi !== null && pi !== n && pi >= 1) {
+            out.push({ n: pi, d: 1, expr: `π(${node.expr})`, prec: 4, op: 'primepi', child: node });
+          }
+        }
+        // Euler totient φ(n)
+        if (n >= 3 && n <= 50000) {
+          const ph = eulerPhi(n);
+          if (ph !== null && ph !== n) {
+            out.push({ n: ph, d: 1, expr: `φ(${node.expr})`, prec: 4, op: 'phi', child: node });
+          }
+        }
+        // Termial / Triangular sum Σ(n) = n(n+1)/2
+        if (n >= 2 && n <= 600) {
+          const tr = (n * (n + 1)) / 2;
+          out.push({ n: tr, d: 1, expr: `Σ(${node.expr})`, prec: 4, op: 'termial', child: node });
+        }
+        // Subfactorial / Derangement !n
+        if ((n === 0 || (n >= 3 && n <= 9)) && node.op !== 'subfact') {
+          const sf = SUBFACT[n];
+          if (sf !== n) {
+            out.push({ n: sf, d: 1, expr: `!${wrap(node.expr)}`, prec: 4, op: 'subfact', child: node });
+          }
+        }
+        // Primorial n#
+        if (PRIMORIAL_MAP[n] !== undefined) {
+          out.push({ n: PRIMORIAL_MAP[n], d: 1, expr: `${wrap(node.expr)}#`, prec: 4, op: 'primorial', child: node });
+        }
+        // Fibonacci F(n)
+        if (n >= 4 && n <= 24) {
+          const fv = FIB[n];
+          if (fv !== n) {
+            out.push({ n: fv, d: 1, expr: `F(${node.expr})`, prec: 4, op: 'fib', child: node });
+          }
+        }
+        // Exponential floor & ceil ⌊e^n⌋, ⌈e^n⌉ (transcendental for integer n >= 1, 100% exact)
+        if (n >= 1 && n <= 9) {
+          const ex = Math.exp(n);
+          const fl = Math.floor(ex);
+          const cl = Math.ceil(ex);
+          out.push({ n: fl, d: 1, expr: `⌊e^${wrap(node.expr)}⌋`, prec: 4, op: 'flexp', child: node });
+          out.push({ n: cl, d: 1, expr: `⌈e^${wrap(node.expr)}⌉`, prec: 4, op: 'clexp', child: node });
+        }
+        // Natural log floor & ceil ⌊ln(n)⌋, ⌈ln(n)⌉ (transcendental for integer n >= 2, 100% exact)
+        if (n >= 3 && n <= 2000000) {
+          const lg = Math.log(n);
+          const fl = Math.floor(lg);
+          const cl = Math.ceil(lg);
+          if (fl >= 1 && fl !== n) {
+            out.push({ n: fl, d: 1, expr: `⌊ln(${node.expr})⌋`, prec: 4, op: 'flln', child: node });
+          }
+          if (cl >= 2 && cl !== n) {
+            out.push({ n: cl, d: 1, expr: `⌈ln(${node.expr})⌉`, prec: 4, op: 'clln', child: node });
+          }
+        }
+      }
+
+      return out;
+    }
+
+    // Bounded High-Order Unary BFS from any starting AST node(s) -> finds shortest paths to 67!
+    function runUnaryHigherBFS(seedNodes, mode, maxSolutions = 4, maxDepth = 5) {
+      if (mode !== 'higher' && mode !== 'advanced') return [];
+      const visited = new Map(); // int val -> depth
+      const queue = [];
+      const results = [];
+      const seenExpr = new Set();
+
+      for (const s of seedNodes) {
+        if (s.d !== 1 || s.n < 0 || s.n > 30000) continue;
+        if (s.n === 67 && !seenExpr.has(s.expr)) {
+          seenExpr.add(s.expr);
+          results.push(s);
+          continue;
+        }
+        if (!visited.has(s.n)) {
+          visited.set(s.n, 0);
+          queue.push({ node: s, depth: 0 });
+        }
+      }
+
+      let head = 0;
+      const MAX_VISITS = 4500;
+      while (head < queue.length && results.length < maxSolutions && visited.size < MAX_VISITS) {
+        const { node, depth } = queue[head++];
+        if (depth >= maxDepth) continue;
+
+        const neighbors = getUnaryNeighbors(node, mode);
+        for (const nxt of neighbors) {
+          if (nxt.n === 67) {
+            if (!seenExpr.has(nxt.expr)) {
+              seenExpr.add(nxt.expr);
+              results.push(nxt);
+              if (results.length >= maxSolutions) break;
+            }
+            continue;
+          }
+          if (nxt.n >= 0 && nxt.n <= 20000 && !visited.has(nxt.n)) {
+            visited.set(nxt.n, depth + 1);
+            queue.push({ node: nxt, depth: depth + 1 });
+          }
+        }
+      }
+
+      return results;
+    }
+
+    // =========================================================================
+    // 5. Core Exact Token Interval DP Solver (Zero Extra Digits Guaranteed!)
+    // =========================================================================
+    function solveTokens(tokens, mode, maxSolutions = 5) {
+      const len = tokens.length;
+      const allowPower = mode !== 'basic';
+      const allowComb = mode === 'advanced' || mode === 'higher';
+
+      const dp = Array.from({ length: len }, () =>
+        Array.from({ length: len }, () => new Map())
+      );
+
+      const MAX_STATES = len <= 4 ? 160 : (len <= 6 ? 85 : 55);
+      let opsBudget = 75000;
+      const found67 = [];
+      const foundExprSet = new Set();
+
+      function recordIf67(node) {
+        if (node.n === 67 && node.d === 1 && !foundExprSet.has(node.expr)) {
+          foundExprSet.add(node.expr);
+          found67.push(node);
+        }
+      }
+
+      function tryAdd(map, node, isFullSpan) {
+        if (isFullSpan) recordIf67(node);
+        const key = ratToStr(node.n, node.d);
+        if (!map.has(key) && map.size < MAX_STATES) {
+          map.set(key, node);
+          return true;
+        }
+        return false;
+      }
+
+      function expandUnary(map, node, isFullSpan, maxDepth = 1) {
+        if (node.d !== 1) return;
+        // Unary negation
+        if (node.n > 0 && node.op !== 'neg') {
+          const negExpr = node.prec < 4 ? `-(${node.expr})` : `-${node.expr}`;
+          tryAdd(map, { n: -node.n, d: 1, expr: negExpr, prec: 3, op: 'neg', child: node }, isFullSpan);
+        }
+        if (mode === 'basic') return;
+
+        const level1 = getUnaryNeighbors(node, mode);
+        for (const u of level1) {
+          const added = tryAdd(map, u, isFullSpan);
+          if (added && maxDepth >= 2) {
+            const level2 = getUnaryNeighbors(u, mode);
+            for (const u2 of level2) {
+              tryAdd(map, u2, isFullSpan);
+            }
+          }
+        }
+      }
+
+      // 1) Base slices
+      for (let i = 0; i < len; i++) {
+        for (let j = i; j < len; j++) {
+          const isFull = i === 0 && j === len - 1;
+          if (i === j) {
+            const t = tokens[i];
+            const baseNode = {
+              n: t.val, d: 1, expr: t.expr, prec: 4, op: 'leaf',
+              isLeaf: true, compoundSteps: t.steps || null
+            };
+            tryAdd(dp[i][j], baseNode, isFull);
+            expandUnary(dp[i][j], baseNode, isFull, len <= 4 ? 2 : 1);
+          } else {
+            let allRawDigits = true;
+            let combined = '';
+            for (let m = i; m <= j; m++) {
+              if (tokens[m].isCompound) { allRawDigits = false; break; }
+              combined += tokens[m].digits;
+            }
+            if (!allRawDigits || combined.length > 7) continue;
+            if (combined.length > 1 && combined.startsWith('0')) continue;
+            const numVal = Number(combined);
+            if (numVal > 2000000) continue;
+            const sliceNode = { n: numVal, d: 1, expr: combined, prec: 4, op: 'leaf', isLeaf: true };
+            tryAdd(dp[i][j], sliceNode, isFull);
+            expandUnary(dp[i][j], sliceNode, isFull, 1);
+          }
+        }
+      }
+
+      function fmt(node, minPrec, isRight = false) {
+        if (node.prec < minPrec || (isRight && node.prec === minPrec)) {
+          return `(${node.expr})`;
+        }
+        return node.expr;
+      }
+
+      // 2) Interval DP combinations
+      for (let span = 2; span <= len; span++) {
+        for (let i = 0; i <= len - span; i++) {
+          const j = i + span - 1;
+          const isFull = i === 0 && j === len - 1;
+          const targetMap = dp[i][j];
+
+          for (let k = i; k < j; k++) {
+            const leftList = Array.from(dp[i][k].values());
+            const rightList = Array.from(dp[k + 1][j].values());
+            if (leftList.length === 0 || rightList.length === 0) continue;
+
+            for (let li = 0; li < leftList.length; li++) {
+              const L = leftList[li];
+              for (let ri = 0; ri < rightList.length; ri++) {
+                if (--opsBudget <= 0) break;
+                const R = rightList[ri];
+
+                // +
+                const addR = makeRat(L.n * R.d + R.n * L.d, L.d * R.d);
+                if (addR) {
+                  const node = { n: addR.n, d: addR.d, expr: `${fmt(L, 1)} + ${fmt(R, 1)}`, prec: 1, op: '+', left: L, right: R };
+                  if (tryAdd(targetMap, node, isFull) && (isFull || span <= 3)) expandUnary(targetMap, node, isFull, 1);
+                }
+
+                // -
+                const subR = makeRat(L.n * R.d - R.n * L.d, L.d * R.d);
+                if (subR) {
+                  const node = { n: subR.n, d: subR.d, expr: `${fmt(L, 1)} - ${fmt(R, 1, true)}`, prec: 1, op: '-', left: L, right: R };
+                  if (tryAdd(targetMap, node, isFull) && (isFull || span <= 3)) expandUnary(targetMap, node, isFull, 1);
+                }
+
+                // ×
+                const mulR = makeRat(L.n * R.n, L.d * R.d);
+                if (mulR) {
+                  const node = { n: mulR.n, d: mulR.d, expr: `${fmt(L, 2)} × ${fmt(R, 2)}`, prec: 2, op: '×', left: L, right: R };
+                  if (tryAdd(targetMap, node, isFull) && (isFull || span <= 3)) expandUnary(targetMap, node, isFull, 1);
+                }
+
+                // ÷
+                if (R.n !== 0) {
+                  const divR = makeRat(L.n * R.d, L.d * R.n);
+                  if (divR) {
+                    const node = { n: divR.n, d: divR.d, expr: `${fmt(L, 2)} ÷ ${fmt(R, 2, true)}`, prec: 2, op: '÷', left: L, right: R };
+                    if (tryAdd(targetMap, node, isFull) && (isFull || span <= 3)) expandUnary(targetMap, node, isFull, 1);
+                  }
+                }
+
+                // ^
+                if (allowPower && L.d === 1 && R.d === 1 && R.n >= 0 && R.n <= 10 && Math.abs(L.n) <= 200) {
+                  if (!(L.n === 0 && R.n === 0)) {
+                    const pVal = Math.pow(L.n, R.n);
+                    if (Number.isSafeInteger(pVal) && Math.abs(pVal) <= 2000000) {
+                      const lStr = L.prec < 4 || L.n < 0 ? `(${L.expr})` : L.expr;
+                      const rStr = R.prec < 4 || R.n < 0 ? `(${R.expr})` : R.expr;
+                      const node = { n: pVal, d: 1, expr: `${lStr}^${rStr}`, prec: 3, op: '^', left: L, right: R };
+                      if (tryAdd(targetMap, node, isFull) && (isFull || span <= 3)) expandUnary(targetMap, node, isFull, 1);
+                    }
+                  }
+                }
+
+                // Combinatorics C(L, R) and P(L, R)
+                if (allowComb && L.d === 1 && R.d === 1 && L.n >= 2 && L.n <= 20 && R.n >= 1 && R.n <= L.n) {
+                  const cVal = nCr(L.n, R.n);
+                  if (cVal !== null) {
+                    const node = { n: cVal, d: 1, expr: `C(${L.expr}, ${R.expr})`, prec: 4, op: 'nCr', left: L, right: R };
+                    if (tryAdd(targetMap, node, isFull) && isFull) expandUnary(targetMap, node, isFull, 1);
+                  }
+                  const pVal = nPr(L.n, R.n);
+                  if (pVal !== null) {
+                    const node = { n: pVal, d: 1, expr: `P(${L.expr}, ${R.expr})`, prec: 4, op: 'nPr', left: L, right: R };
+                    if (tryAdd(targetMap, node, isFull) && isFull) expandUnary(targetMap, node, isFull, 1);
+                  }
+                }
+
+                if (found67.length >= maxSolutions) break;
+              }
+              if (opsBudget <= 0 || found67.length >= maxSolutions) break;
+            }
+            if (opsBudget <= 0 || found67.length >= maxSolutions) break;
+          }
+          if (opsBudget <= 0 || found67.length >= maxSolutions) break;
+        }
+        if (opsBudget <= 0 || found67.length >= maxSolutions) break;
+      }
+
+      // 3) If still fewer than maxSolutions in 'higher' (or 'advanced') mode, run High-Order Unary BFS
+      //    from the full-span integer results so even 1-digit or tricky inputs can reach 67!
+      if (found67.length < maxSolutions && (mode === 'higher' || mode === 'advanced')) {
+        const seeds = Array.from(dp[0][len - 1].values())
+          .filter((nd) => nd.d === 1 && nd.n >= 0 && nd.n <= 20000)
+          .sort((a, b) => a.expr.length - b.expr.length)
+          .slice(0, 40);
+        const bfsHits = runUnaryHigherBFS(seeds, mode, maxSolutions - found67.length, mode === 'higher' ? 5 : 3);
+        for (const hit of bfsHits) {
+          recordIf67(hit);
+        }
+      }
+
+      // Find closest reachable integer in dp[0][len-1]
+      let closest = null;
+      let bestDist = Infinity;
+      for (const node of dp[0][len - 1].values()) {
+        if (node.d === 1) {
+          const dist = Math.abs(node.n - 67);
+          if (dist < bestDist) {
+            bestDist = dist;
+            closest = node;
+          }
+        }
+      }
+
+      return { solutions: found67, closest };
+    }
+
+    // =========================================================================
+    // 6. Bottom-Up Step Extractor & Strict Zero-Extra-Digit Verifier
+    // =========================================================================
+    const UNARY_META = {
+      neg: ['取负号', (c, v) => `-${c} = ${v}`],
+      fact: ['阶乘 (!)', (c, v) => `${c}! = ${v}`],
+      dfact: ['双阶乘 (!!)', (c, v) => `${c}!! = ${v}`],
+      sqrt: ['精确开平方 (√)', (c, v) => `√${c} = ${v}`],
+      flsqrt: ['向下取整开方 (⌊√⌋)', (c, v) => `⌊√${c}⌋ = ${v}`],
+      clsqrt: ['向上取整开方 (⌈√⌉)', (c, v) => `⌈√${c}⌉ = ${v}`],
+      nthprime: ['第 n 个素数 p(n)', (c, v) => `第 ${c} 个素数 p(${c}) = ${v}`],
+      primepi: ['素数计数 π(n)', (c, v) => `≤ ${c} 的素数个数 π(${c}) = ${v}`],
+      phi: ['欧拉函数 φ(n)', (c, v) => `φ(${c}) = ${v}`],
+      termial: ['三角数累加 Σ(n)', (c, v) => `1+2+…+${c} = ${v}`],
+      subfact: ['错排/子阶乘 (!n)', (c, v) => `!${c} = ${v}`],
+      primorial: ['素数阶乘 (n#)', (c, v) => `${c}# = ${v}`],
+      fib: ['斐波那契数 F(n)', (c, v) => `F(${c}) = ${v}`],
+      flexp: ['自然指数向下取整 ⌊eˣ⌋', (c, v) => `⌊e^${c}⌋ = ${v}`],
+      clexp: ['自然指数向上取整 ⌈eˣ⌉', (c, v) => `⌈e^${c}⌉ = ${v}`],
+      flln: ['自然对数向下取整 ⌊ln⌋', (c, v) => `⌊ln(${c})⌋ = ${v}`],
+      clln: ['自然对数向上取整 ⌈ln⌋', (c, v) => `⌈ln(${c})⌉ = ${v}`]
+    };
+
+    function extractSteps(root) {
+      const steps = [];
+      function walk(node) {
+        if (!node) return;
+        if (node.isLeaf) {
+          if (node.compoundSteps) node.compoundSteps.forEach((s) => steps.push(s));
+          return;
+        }
+        if (node.left) walk(node.left);
+        if (node.right) walk(node.right);
+        if (node.child) walk(node.child);
+
+        const valStr = ratToStr(node.n, node.d);
+        if (UNARY_META[node.op]) {
+          const [title, noteFn] = UNARY_META[node.op];
+          steps.push({
+            title,
+            expr: `${shortNum(node.expr, 46)} = ${valStr}`,
+            note: noteFn(node.child.n, valStr)
+          });
+        } else if (node.op === 'nCr' || node.op === 'nPr') {
+          const label = node.op === 'nCr' ? '组合数 C(n, r)' : '排列数 P(n, r)';
+          const sym = node.op === 'nCr' ? 'C' : 'P';
+          steps.push({
+            title: label,
+            expr: `${sym}(${node.left.n}, ${node.right.n}) = ${valStr}`,
+            note: `局部子式：${shortNum(node.expr, 28)}`
+          });
+        } else {
+          const lVal = ratToStr(node.left.n, node.left.d);
+          const rVal = ratToStr(node.right.n, node.right.d);
+          const opNameMap = { '+': '加法', '-': '减法', '×': '乘法', '÷': '除法', '^': '乘方' };
+          steps.push({
+            title: `${opNameMap[node.op] || '运算'} (${node.op})`,
+            expr: `${lVal} ${node.op} ${rVal} = ${valStr}`,
+            note: `局部子式：${shortNum(node.expr, 28)}`
+          });
+        }
+      }
+      walk(root);
+      if (steps.length === 0) {
+        steps.push({ title: '直接命中', expr: `${root.expr} = 67`, note: '原数即为 67' });
+      }
+      return steps;
+    }
+
+    function verifyZeroExtraDigits(expr, expectedDigits) {
+      return expr.replace(/\D/g, '') === expectedDigits;
+    }
+
+    // =========================================================================
+    // 7. Arbitrary-Length Master Solver
+    // =========================================================================
+    function foldSegmentGreedily(segDigits, startPositive = true) {
+      let sum = Number(segDigits[0]);
+      let expr = segDigits[0];
+      if (!startPositive) {
+        sum = -sum;
+        expr = `-${segDigits[0]}`;
+      }
+      for (let i = 1; i < segDigits.length; i++) {
+        const d = Number(segDigits[i]);
+        if (sum > 0) {
+          sum -= d;
+          expr += ` - ${d}`;
+        } else {
+          sum += d;
+          expr += ` + ${d}`;
+        }
+      }
+      const wrapped = segDigits.length > 1 ? `(${expr})` : expr;
+      const preview = segDigits.length > 16
+        ? `(${segDigits.slice(0, 5).split('').join(' ± ')} ± … ± ${segDigits.slice(-3).split('').join(' ± ')})`
+        : wrapped;
+      return {
+        val: sum,
+        expr: wrapped,
+        isCompound: true,
+        steps: [
+          {
+            title: `前段 ${segDigits.length} 位交替加减折叠`,
+            expr: `${preview} = ${sum}`,
+            note: '仅用原数位与 +/−，严格保序、不加任何额外数字'
+          }
+        ]
+      };
+    }
+
+    const TIER_ORDER = ['basic', 'standard', 'advanced', 'higher'];
+    const TIER_BADGE = {
+      basic: '最简优先 · 仅四则',
+      standard: '标准符号命中',
+      advanced: '进阶组合命中',
+      higher: '高阶数论/分析命中'
+    };
+    const OP_COST = {
+      leaf: 0,
+      '+': 1, '-': 1, neg: 2,
+      '×': 2, '÷': 3,
+      '^': 10, fact: 12, sqrt: 12,
+      dfact: 35, flsqrt: 40, clsqrt: 40, nCr: 45, nPr: 45,
+      termial: 80, fib: 90, primorial: 100, subfact: 100,
+      nthprime: 110, primepi: 115, phi: 120,
+      flexp: 180, clexp: 180, flln: 185, clln: 185
+    };
+    const OP_TIER_IDX = {
+      leaf: 0, '+': 0, '-': 0, neg: 0, '×': 0, '÷': 0,
+      '^': 1, fact: 1, sqrt: 1,
+      dfact: 2, flsqrt: 2, clsqrt: 2, nCr: 2, nPr: 2,
+      termial: 3, fib: 3, primorial: 3, subfact: 3,
+      nthprime: 3, primepi: 3, phi: 3,
+      flexp: 3, clexp: 3, flln: 3, clln: 3
+    };
+
+    function analyzeNodeSimplicity(root) {
+      let maxTier = 0;
+      let totalCost = 0;
+      let opCount = 0;
+      function walk(node) {
+        if (!node || node.isLeaf) return;
+        const op = node.op;
+        const t = OP_TIER_IDX[op] ?? 3;
+        if (t > maxTier) maxTier = t;
+        totalCost += (OP_COST[op] ?? 150);
+        opCount += 1;
+        if (node.left) walk(node.left);
+        if (node.right) walk(node.right);
+        if (node.child) walk(node.child);
+      }
+      walk(root);
+      return { maxTier, totalCost, opCount, length: root.expr.length };
+    }
+
+    function sortSolutionsBySimplicity(items) {
+      return items.sort((a, b) => {
+        if (a.simplicity.maxTier !== b.simplicity.maxTier) return a.simplicity.maxTier - b.simplicity.maxTier;
+        if (a.simplicity.totalCost !== b.simplicity.totalCost) return a.simplicity.totalCost - b.simplicity.totalCost;
+        if (a.simplicity.opCount !== b.simplicity.opCount) return a.simplicity.opCount - b.simplicity.opCount;
+        return a.simplicity.length - b.simplicity.length;
+      });
+    }
+
+    function solveArbitraryDigits(parsed, mode) {
+      const digits = parsed.digitsOnly;
+      const len = digits.length;
+      const maxTierIdx = TIER_ORDER.indexOf(mode);
+      const allowedTiers = TIER_ORDER.slice(0, maxTierIdx + 1);
+
+      const allFound = [];
+      const seenExpr = new Set();
+      let bestClosest = null;
+      let bestDist = Infinity;
+
+      // Waterfall priority: strictly try simplest symbol tiers first!
+      for (const tier of allowedTiers) {
+        if (len <= 8) {
+          const tokens = digits.split('').map((d) => ({
+            digits: d, val: Number(d), expr: d, isCompound: false
+          }));
+          const res = solveTokens(tokens, tier, 6);
+          if (res.closest && res.closest.d === 1) {
+            const dist = Math.abs(res.closest.n - 67);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestClosest = res.closest;
+            }
+          }
+          for (const node of res.solutions) {
+            if (verifyZeroExtraDigits(node.expr, digits) && !seenExpr.has(node.expr)) {
+              seenExpr.add(node.expr);
+              const simplicity = analyzeNodeSimplicity(node);
+              const actualTierName = TIER_ORDER[simplicity.maxTier];
+              allFound.push({
+                formula: `${node.expr} = 67`,
+                steps: extractSteps(node),
+                simplicity,
+                badge: len === 2 && digits === '67' && node.isLeaf
+                  ? '原数即为 67'
+                  : TIER_BADGE[actualTierName],
+                desc: `已按「最简符号优先」原则搜索，严格保留原数字「${digits}」的每一位与先后顺序（零额外数字），使用最低阶可用的数学符号精确算出 67。`
+              });
+            }
+          }
+        } else {
+          const configs = [
+            { side: 'prefix', window: 6, pos: true },
+            { side: 'prefix', window: 6, pos: false },
+            { side: 'prefix', window: 7, pos: true },
+            { side: 'suffix', window: 6, pos: true },
+            { side: 'suffix', window: 7, pos: true },
+            { side: 'prefix', window: 5, pos: true }
+          ];
+          for (const cfg of configs) {
+            if (len <= cfg.window) continue;
+            let tokens;
+            if (cfg.side === 'prefix') {
+              const pref = digits.slice(0, len - cfg.window);
+              const tail = digits.slice(len - cfg.window);
+              const folded = foldSegmentGreedily(pref, cfg.pos);
+              tokens = [
+                folded,
+                ...tail.split('').map((d) => ({ digits: d, val: Number(d), expr: d, isCompound: false }))
+              ];
+            } else {
+              const head = digits.slice(0, cfg.window);
+              const suff = digits.slice(cfg.window);
+              const folded = foldSegmentGreedily(suff, cfg.pos);
+              folded.steps[0].title = `后段 ${suff.length} 位交替加减折叠`;
+              tokens = [
+                ...head.split('').map((d) => ({ digits: d, val: Number(d), expr: d, isCompound: false })),
+                folded
+              ];
+            }
+
+            const res = solveTokens(tokens, tier, 3);
+            if (res.closest && res.closest.d === 1) {
+              const dist = Math.abs(res.closest.n - 67);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestClosest = res.closest;
+              }
+            }
+            for (const node of res.solutions) {
+              if (verifyZeroExtraDigits(node.expr, digits) && !seenExpr.has(node.expr)) {
+                seenExpr.add(node.expr);
+                const simplicity = analyzeNodeSimplicity(node);
+                const actualTierName = TIER_ORDER[simplicity.maxTier];
+                allFound.push({
+                  formula: `${node.expr} = 67`,
+                  steps: extractSteps(node),
+                  simplicity,
+                  badge: `超长 ${len} 位 · ${TIER_BADGE[actualTierName]}`,
+                  desc: `先将 ${len} 位数字的其余位通过交替加减折叠为小整数，再按「最简符号优先」联合求解。全程零额外数字。`
+                });
+              }
+            }
+            if (allFound.length >= 4) break;
+          }
+        }
+
+        // Stop escalating as soon as a simpler tier already found solutions!
+        if (allFound.length > 0) break;
+      }
+
+      sortSolutionsBySimplicity(allFound);
+      return {
+        solved: allFound.length > 0,
+        solutions: allFound.slice(0, 6),
+        closest: bestClosest
+      };
+    }
+
+    // =========================================================================
+    // 8. UI Rendering & Interactions
+    // =========================================================================
+    function updateModeTabsUI() {
+      el.modeTabs.forEach((btn) => {
+        const active = btn.dataset.mode === state.mode;
+        if (active) {
+          btn.className = 'mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-slate-900 text-white shadow-sm';
+          btn.setAttribute('aria-selected', 'true');
+        } else {
+          btn.className = 'mode-tab px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900';
+          btn.setAttribute('aria-selected', 'false');
+        }
+      });
+    }
+
+    function updateMeta(parsed) {
+      if (!parsed.valid) {
+        el.digitMeta.textContent = '等待合法整数';
+        return;
+      }
+      el.digitMeta.textContent = `${parsed.isNegative ? '负' : ''}${parsed.digitCount} 位整数`;
+    }
+
+    function addToHistory(numStr, solved) {
+      if (!numStr) return;
+      state.history = [{ num: numStr, solved }, ...state.history.filter((x) => x.num !== numStr)].slice(0, 8);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (state.history.length === 0) {
+        el.historySection.classList.add('hidden');
+        return;
+      }
+      el.historySection.classList.remove('hidden');
+      el.historyList.innerHTML = '';
+      state.history.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const dotColor = item.solved ? 'bg-emerald-500' : 'bg-amber-500';
+        btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono-math bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition-colors cursor-pointer';
+        btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span><span>${shortNum(item.num, 14)}</span>`;
+        btn.title = item.num;
+        btn.addEventListener('click', () => {
+          el.input.value = item.num;
+          state.variantIndex = 0;
+          runCalculation(true);
+        });
+        el.historyList.appendChild(btn);
+      });
+    }
+
+    function fireConfetti() {
+      if (!state.confettiEnabled || typeof confetti !== 'function') return;
+      try {
+        confetti({
+          particleCount: 38,
+          spread: 58,
+          origin: { y: 0.65 },
+          colors: ['#4f46e5', '#7c3aed', '#10b981', '#f59e0b']
+        });
+      } catch (e) {
+        // Ignore confetti errors
+      }
+    }
+
+    function showToast(msg) {
+      el.toastText.textContent = msg;
+      el.toast.classList.remove('opacity-0', 'translate-y-2');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        el.toast.classList.add('opacity-0', 'translate-y-2');
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2000);
+    }
+
+    function renderCurrentSolution() {
+      const sol = state.solutions[state.variantIndex % state.solutions.length];
+      if (!sol) return;
+
+      state.lastFormulaPlain = sol.formula;
+      el.methodBadge.textContent = sol.badge;
+      el.formulaDisplay.textContent = sol.formula;
+      el.methodDesc.textContent = sol.desc;
+
+      if (state.solutions.length > 1) {
+        el.variantBtn.classList.remove('hidden');
+        el.variantBtnText.textContent = `换一种解法 (${(state.variantIndex % state.solutions.length) + 1}/${state.solutions.length})`;
+      } else {
+        el.variantBtn.classList.add('hidden');
+      }
+
+      el.stepsList.innerHTML = '';
+      sol.steps.forEach((step, idx) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = 'w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5';
+        numBadge.textContent = String(idx + 1);
+
+        const content = document.createElement('div');
+        content.className = 'min-w-0 flex-1 space-y-1';
+
+        const headRow = document.createElement('div');
+        headRow.className = 'flex flex-wrap items-center justify-between gap-1';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'text-xs font-semibold text-slate-800';
+        titleEl.textContent = step.title;
+
+        const noteEl = document.createElement('span');
+        noteEl.className = 'text-xs text-slate-400';
+        noteEl.textContent = step.note;
+
+        headRow.appendChild(titleEl);
+        headRow.appendChild(noteEl);
+
+        const exprEl = document.createElement('div');
+        exprEl.className = 'font-mono-math text-xs sm:text-sm text-slate-700 break-all';
+        exprEl.textContent = step.expr;
+
+        content.appendChild(headRow);
+        content.appendChild(exprEl);
+        li.appendChild(numBadge);
+        li.appendChild(content);
+        el.stepsList.appendChild(li);
+      });
+
+      el.verifiedBadge.classList.remove('badge-pulse');
+      void el.verifiedBadge.offsetWidth;
+      el.verifiedBadge.classList.add('badge-pulse');
+    }
+
+    function renderUnsolvable(parsed, closest) {
+      el.resultSection.classList.add('hidden');
+      el.unsolvableSection.classList.remove('hidden');
+
+      const modeNames = {
+        basic: '仅基础四则 (+ − × ÷)',
+        standard: '标准符号 (^ ! √)',
+        advanced: '进阶组合 (!! ⌊√⌋ ⌈√⌉ C P)',
+        higher: '高阶数论/分析 (p φ π Σ !n # F eˣ ln)'
+      };
+
+      el.unsolvableReason.textContent = `在不添加任何额外数字、严格保留原数位「${shortNum(parsed.digitsOnly, 20)}」顺序的前提下，使用【${modeNames[state.mode]}】在搜索深度内未找到能等于 67 的算式。`;
+
+      if (closest) {
+        const diff = Math.abs(closest.n - 67);
+        el.closestBox.classList.remove('hidden');
+        el.closestDiff.textContent = `结果 = ${closest.n}（与 67 相差 ${diff}）`;
+        el.closestFormula.textContent = `${closest.expr} = ${closest.n}`;
+      } else {
+        el.closestBox.classList.add('hidden');
+      }
+
+      if (state.mode === 'basic') {
+        el.upgradeModeBtn.classList.remove('hidden');
+        el.upgradeModeBtnText.textContent = '切换到「标准符号 (^ ! √)」重试';
+      } else if (state.mode === 'standard') {
+        el.upgradeModeBtn.classList.remove('hidden');
+        el.upgradeModeBtnText.textContent = '切换到「进阶组合 (!! ⌊√⌋ C P)」重试';
+      } else if (state.mode === 'advanced') {
+        el.upgradeModeBtn.classList.remove('hidden');
+        el.upgradeModeBtnText.textContent = '切换到「高阶数论/分析 (p φ π Σ !n # F eˣ ln)」重试';
+      } else {
+        el.upgradeModeBtn.classList.add('hidden');
+      }
+    }
+
+    function runCalculation(withCelebrate = false) {
+      const parsed = parseNumberInput(el.input.value);
+      updateMeta(parsed);
+
+      if (!parsed.valid) {
+        el.inputErrorText.textContent = parsed.error;
+        el.inputError.classList.remove('hidden');
+        return;
+      }
+      el.inputError.classList.add('hidden');
+
+      const result = solveArbitraryDigits(parsed, state.mode);
+      addToHistory(parsed.raw, result.solved);
+
+      if (result.solved) {
+        state.solutions = result.solutions;
+        state.variantIndex = 0;
+        el.unsolvableSection.classList.add('hidden');
+        el.resultSection.classList.remove('hidden');
+        renderCurrentSolution();
+        if (withCelebrate) fireConfetti();
+      } else {
+        state.solutions = [];
+        state.lastFormulaPlain = '';
+        renderUnsolvable(parsed, result.closest);
+      }
+    }
+
+    // =========================================================================
+    // 9. Event Listeners
+    // =========================================================================
+    el.modeTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        state.variantIndex = 0;
+        updateModeTabsUI();
+        runCalculation(false);
+      });
+    });
+
+    el.calcBtn.addEventListener('click', () => {
+      runCalculation(true);
+    });
+
+    el.variantBtn.addEventListener('click', () => {
+      if (state.solutions.length <= 1) return;
+      state.variantIndex = (state.variantIndex + 1) % state.solutions.length;
+      renderCurrentSolution();
+    });
+
+    el.upgradeModeBtn.addEventListener('click', () => {
+      if (state.mode === 'basic') state.mode = 'standard';
+      else if (state.mode === 'standard') state.mode = 'advanced';
+      else if (state.mode === 'advanced') state.mode = 'higher';
+      updateModeTabsUI();
+      runCalculation(true);
+    });
+
+    el.tryRandomFromUnsolvable.addEventListener('click', () => {
+      el.input.value = randomBigDigits(6);
+      runCalculation(true);
+    });
+
+    el.legendToggle.addEventListener('click', () => {
+      el.legendPanel.classList.toggle('hidden');
+    });
+
+    el.closeLegendBtn.addEventListener('click', () => {
+      el.legendPanel.classList.add('hidden');
+    });
+
+    let inputTimer = null;
+    el.input.addEventListener('input', () => {
+      const parsed = parseNumberInput(el.input.value);
+      updateMeta(parsed);
+      clearTimeout(inputTimer);
+      if (parsed.valid) {
+        el.inputError.classList.add('hidden');
+        inputTimer = setTimeout(() => runCalculation(false), 120);
+      } else if (el.input.value.trim() === '') {
+        el.inputError.classList.add('hidden');
+      } else {
+        el.inputErrorText.textContent = parsed.error;
+        el.inputError.classList.remove('hidden');
+      }
+    });
+
+    el.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        runCalculation(true);
+      }
+    });
+
+    el.clearBtn.addEventListener('click', () => {
+      el.input.value = '';
+      el.input.focus();
+      el.digitMeta.textContent = '等待输入';
+      el.inputError.classList.add('hidden');
+    });
+
+    el.presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el.input.value = btn.dataset.preset;
+        runCalculation(true);
+      });
+    });
+
+    el.rand6Btn.addEventListener('click', () => {
+      el.input.value = randomBigDigits(6);
+      runCalculation(true);
+    });
+
+    el.rand20Btn.addEventListener('click', () => {
+      el.input.value = randomBigDigits(20);
+      runCalculation(true);
+    });
+
+    el.rand60Btn.addEventListener('click', () => {
+      el.input.value = randomBigDigits(60);
+      runCalculation(true);
+    });
+
+    el.copyBtn.addEventListener('click', () => {
+      const text = state.lastFormulaPlain;
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已复制完整算式到剪贴板');
+        }).catch(() => {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已复制完整算式到剪贴板');
+      } catch (e) {
+        showToast('复制失败，请手动选中算式');
+      }
+      document.body.removeChild(ta);
+    }
+
+    el.confettiToggle.addEventListener('click', () => {
+      state.confettiEnabled = !state.confettiEnabled;
+      el.confettiLabel.textContent = state.confettiEnabled ? '特效：开' : '特效：关';
+    });
+
+    el.clearHistoryBtn.addEventListener('click', () => {
+      state.history = [];
+      renderHistory();
+    });
+
+    // Init
+    updateModeTabsUI();
+    runCalculation(false);
+    if (typeof lucide !== 'undefined' && lucide.createIcons) {
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
